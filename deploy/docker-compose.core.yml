@@ -8,7 +8,10 @@
 # Utilisation (sur le serveur, dans le dossier contenant ce fichier et le .env) :
 #   cp .env.core.example .env        # puis remplir les valeurs
 #   docker compose -f docker-compose.core.yml config     # vérifie que rien ne manque
-#   docker compose -f docker-compose.core.yml up -d
+#   docker compose -f docker-compose.core.yml up -d --build
+#
+# Les images sont CONSTRUITES SUR LE SERVEUR à partir de ce dépôt (sections build:),
+# aucun registre d'images n'est nécessaire. --build reconstruit après un git pull.
 #
 # Si l'ES du core est sur un autre réseau Docker que « yowyob », ajouter le fichier
 # docker-compose.core.es-network.yml (voir README.md).
@@ -24,8 +27,10 @@ services:
   # Joignable uniquement par le backend (réseau privé), jamais exposé.
   # ---------------------------------------------------------------------------
   yowyob-embeddings:
-    image: "${EMBEDDINGS_IMAGE:-ghcr.io/mattow-15/yowyob-search-back-embeddings:latest}"
-    pull_policy: always
+    build:
+      context: ../yowyob-embeddings
+    image: "${EMBEDDINGS_IMAGE:-yowyob-search-embeddings:local}"
+    pull_policy: build
     restart: unless-stopped
     mem_limit: "${EMBEDDINGS_MEM_LIMIT:-2g}"
     healthcheck:
@@ -41,8 +46,11 @@ services:
   # Backend de recherche (Spring Boot) — connecté à l'ES du core.
   # ---------------------------------------------------------------------------
   yowyob-search:
-    image: "${SEARCH_IMAGE:?SEARCH_IMAGE requis - ex. ghcr.io/mattow-15/yowyob-search-back:sha-xxxx}"
-    pull_policy: always
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: "${SEARCH_IMAGE:-yowyob-search-back:local}"
+    pull_policy: build
     restart: unless-stopped
     mem_limit: "${SEARCH_MEM_LIMIT:-1g}"
     environment:
@@ -67,10 +75,10 @@ services:
       SEARCH_EMBEDDING_ENABLED: "true"
       EMBEDDING_SERVICE_URL: http://yowyob-embeddings:8000
 
-      # --- IA (Groq principal, Gemini en secours ; pas d'Ollama sur le serveur) -
-      SEARCH_AI_ENABLED: "${SEARCH_AI_ENABLED:-true}"
-      GROQ_API_KEY: "${GROQ_API_KEY:?GROQ_API_KEY requis}"
-      GROQ_MODEL: "${GROQ_MODEL:?GROQ_MODEL requis - modèle actif sur le compte Groq (llama-3.3-70b-versatile est désactivé)}"
+      # --- IA : DÉSACTIVÉE par défaut. Pour l'activer : SEARCH_AI_ENABLED=true + GROQ_API_KEY + GROQ_MODEL
+      SEARCH_AI_ENABLED: "${SEARCH_AI_ENABLED:-false}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GROQ_MODEL: "${GROQ_MODEL:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.5-flash}"
 

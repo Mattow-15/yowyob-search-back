@@ -12,7 +12,7 @@ Différences avec l'ancien compose de prod (retiré, il lançait un ES dédié) 
 
 - plus de service `search-elasticsearch` : rien n'est téléchargé ni lancé pour ES ;
 - l'URL et les identifiants de l'ES viennent du `.env` (plus rien en dur) ;
-- `GROQ_MODEL` est obligatoire (l'ancien défaut est désactivé chez Groq) ;
+- l'IA est désactivée par défaut (`SEARCH_AI_ENABLED=false`) : aucune clé Groq n'est nécessaire ;
 - limites mémoire sur chaque conteneur.
 
 ## Prérequis à obtenir
@@ -24,15 +24,14 @@ Différences avec l'ancien compose de prod (retiré, il lançait un ES dédié) 
   n'existe pas. Si le core impose un autre nom, ou un index existant, le code devra être adapté.
 - **Kernel** : tenant officiel ; client application (`clientId` + `apiKey`) pour la sync des organisations.
 - **Serveur** : réseau Docker `yowyob`, Traefik (`websecure`, `letsencrypt`), DNS du domaine,
-  accès en lecture aux images `ghcr.io/mattow-15/yowyob-search-back*`.
-- **Groq** : clé de production et nom du modèle actif.
+  Docker et accès Internet (les images sont construites sur le serveur).
 
 ## Mise en route
 
 ```bash
 # sur le serveur
-mkdir -p ~/yowyob-search-back && cd ~/yowyob-search-back
-# copier docker-compose.core.yml (+ docker-compose.core.es-network.yml si besoin) et .env.core.example
+git clone https://github.com/Mattow-15/yowyob-search-back.git ~/yowyob-search-back
+cd ~/yowyob-search-back/deploy
 cp .env.core.example .env && nano .env
 
 # 1. Vérifier l'accès à l'ES du core depuis le réseau Docker
@@ -42,7 +41,7 @@ docker run --rm --network yowyob curlimages/curl -s -u "$ES_USERNAME:$ES_PASSWOR
 docker compose -f docker-compose.core.yml config >/dev/null && echo OK
 
 # 3. Lancer
-docker compose -f docker-compose.core.yml up -d
+docker compose -f docker-compose.core.yml up -d --build
 docker compose -f docker-compose.core.yml ps
 ```
 
@@ -67,5 +66,5 @@ Le crawler repasse ensuite automatiquement toutes les 6 heures.
 
 ## Retour arrière
 
-Remettre le tag d'image précédent dans `.env` (`SEARCH_IMAGE`), puis
-`docker compose -f docker-compose.core.yml up -d`.
+Revenir au commit précédent (`git checkout <commit>`), puis
+`docker compose -f docker-compose.core.yml up -d --build`.

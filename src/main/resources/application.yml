@@ -55,7 +55,8 @@ yowyob:
       num-candidates: ${SEARCH_EMBEDDING_NUM_CANDIDATES:100}
       boost: ${SEARCH_EMBEDDING_BOOST:2.0}
     ai:
-      enabled: ${SEARCH_AI_ENABLED:true}
+      # IA (réponses générées par LLM) désactivée par défaut : SEARCH_AI_ENABLED=true pour l'activer.
+      enabled: ${SEARCH_AI_ENABLED:false}
       groq-api-key: ${GROQ_API_KEY:}
       groq-model: ${GROQ_MODEL:llama-3.3-70b-versatile}
       gemini-api-key: ${GEMINI_API_KEY:}
