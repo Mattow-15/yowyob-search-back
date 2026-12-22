@@ -1,0 +1,14 @@
+# Chaîne de déploiement yowyob : chaque poussée sur main construit l'image et la déploie
+# sur le serveur de développement (search-dev.yowyob.com). La production n'est jamais automatique.
+include:
+  - project: 'stsafack/yowyob-deploy-agent'
+    ref: main
+    file: '/ci/modele-service.yml'
+
+variables:
+  SERVICE: yowyob-search-back
+  DOSSIER_DEV: /home/gi/yowyob-search-back
+  CONTENEUR: yowyob-search-back
+  SONDE_DEV: https://search-dev.yowyob.com/actuator/health
+  SERVICE_COMPOSE: yowyob-search
+  PUBLICATION: "non"
