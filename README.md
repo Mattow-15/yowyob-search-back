@@ -99,7 +99,7 @@ Le **backend** de chaque projet (jamais le navigateur) :
 Métriques **Prometheus** exposées sur `/actuator/prometheus`, **traces** OTLP (opt-in) et **logs**
 agrégés. Une stack prête à l'emploi (Prometheus + Loki/Promtail + Tempo + Grafana) :
 ```bash
-docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml up -d
+docker compose -f deploy/docker-compose.core.yml -f docker-compose.observability.yml up -d
 ```
 Grafana est sur `127.0.0.1:3001` (tunnel SSH, pas d'exposition publique), datasources
 pré-provisionnées. Pour les traces, ajouter au `.env` : `TRACING_ENABLED=true` et

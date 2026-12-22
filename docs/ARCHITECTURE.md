@@ -124,14 +124,10 @@ entités métier vers yowyob-search. C'est **un intégrateur comme un autre**, q
 
 ## 6. Build, CI/CD, déploiement
 
-- **CI/CD** : GitHub Actions (repo `yowyob/yowyob-search`).
-  - `.github/workflows/docker-publish.yml` : build → image GHCR `ghcr.io/yowyob/yowyob-search`
-    (garde `github.repository == 'yowyob/yowyob-search'`, ignore `**.md`/`docs/**`).
-  - `.github/workflows/deploy.yml` : sur `workflow_run` réussi → SSH sur le serveur, `pull` + `up -d`
-    (s'appuie sur l'auth GHCR persistante du serveur ; `SEARCH_DIR=/home/gi/yowyob-search`).
-- **Push sur `main`** = build + déploiement auto. (Les changements de docs seuls ne redéploient pas.)
-- **Serveur** : `/home/gi/yowyob-search/` contient `docker-compose.prod.yml` + `.env`.
-  `docker compose ps` pour l'état, `docker logs yowyob-search-yowyob-search-1` pour les logs.
+- **CI/CD** : retirée pour l'instant (anciens workflows GitHub Actions supprimés) ; elle sera
+  refaite. En attendant, pas de build ni de déploiement automatique sur push.
+- **Déploiement** : manuel, avec `deploy/docker-compose.core.yml` + `.env` (Elasticsearch partagé
+  du core) ; voir `deploy/README.md`.
 
 > ⚠️ Les commits de ce dépôt n'ont **aucune attribution d'outil** (auteur `savhel`), c'est la règle.
 

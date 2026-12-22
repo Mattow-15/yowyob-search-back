@@ -1,6 +1,6 @@
 # Stack d'observabilité yowyob-search (OPTIONNELLE) : métriques (Prometheus), logs (Loki/Promtail)
 # et traces (Tempo). Grafana unifie le tout. À lancer EN PLUS du compose principal :
-#   docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml up -d
+#   docker compose -f deploy/docker-compose.core.yml -f docker-compose.observability.yml up -d
 #
 # Pour activer l'export des traces, ajouter au .env serveur :
 #   TRACING_ENABLED=true
@@ -73,7 +73,7 @@ volumes:
   grafana-data:
 
 networks:
-  # Réseau privé partagé avec yowyob-search (créé par docker-compose.prod.yml).
+  # Réseau privé partagé avec yowyob-search (créé par deploy/docker-compose.core.yml).
   search-net:
     external: true
     name: yowyob-search-net

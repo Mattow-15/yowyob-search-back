@@ -8,7 +8,7 @@ Le frontend est déployé depuis le dépôt **yowyob-search-front**, après celu
 | `yowyob-embeddings` | texte → vecteur 384 dimensions | non (réseau privé) |
 | `yowyob-search` | backend de recherche, connecté à l'ES du core | `/api/search`, `/api/index`, `/api/geo`, `/api/crawler`, `/actuator` |
 
-Différences avec les anciens `docker-compose.prod.yml` :
+Différences avec l'ancien compose de prod (retiré, il lançait un ES dédié) :
 
 - plus de service `search-elasticsearch` : rien n'est téléchargé ni lancé pour ES ;
 - l'URL et les identifiants de l'ES viennent du `.env` (plus rien en dur) ;
