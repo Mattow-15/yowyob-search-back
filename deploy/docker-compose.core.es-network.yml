@@ -1,0 +1,15 @@
+# Complément OPTIONNEL : à utiliser seulement si l'Elasticsearch du core est sur un
+# réseau Docker différent de « yowyob ». Branche le backend sur ce réseau en plus.
+#
+#   docker compose -f docker-compose.core.yml -f docker-compose.core.es-network.yml up -d
+#
+# Renseigner ES_NETWORK dans le .env (nom exact donné par l'équipe core : `docker network ls`).
+services:
+  yowyob-search:
+    networks:
+      - core-es
+
+networks:
+  core-es:
+    external: true
+    name: "${ES_NETWORK:?ES_NETWORK requis - réseau Docker de l'ES du core}"
