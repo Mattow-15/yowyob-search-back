@@ -22,7 +22,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 ## Intégration
 
-`yowyob-search` appelle ce service via `EmbeddingClient` (URL `yowyob.search.embedding.url`).
+`yowyob-search` appelle ce service via `HttpEmbeddingAdapter` (URL `yowyob.search.embedding.url`).
 Si le service est indisponible, yowyob-search **dégrade automatiquement** vers la recherche
 lexicale (edge-ngram) — l'embeddings n'est jamais un point de panne dur.
 

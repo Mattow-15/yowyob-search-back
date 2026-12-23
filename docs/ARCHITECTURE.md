@@ -15,14 +15,14 @@ le kernel.
 ```
   Projet intégrateur (backend)                       yowyob-search
   ────────────────────────────                       ─────────────
-   create/update/delete  ──PUT/DELETE /api/index──►  IndexController ─► IndexService ─► ES dédié
+   create/update/delete  ──PUT/DELETE /api/index──►  IndexController ─► IndexingService ─► ES
    barre de recherche    ──GET /api/search───────►   SearchController ─► SearchService ─► ES dédié
 
    Auth de CHAQUE appel /api/** :
-   X-Client-Id + X-Api-Key  ──(validés en live)──►   KernelAuthWebFilter ──GET /me──►  KERNEL
+   X-Client-Id + X-Api-Key  ──(validés en live)──►   ClientAuthWebFilter ──GET /me──►  KERNEL
 ```
 
-- **Stack** : Spring Boot 3.4.1 **WebFlux** + Spring Data **Elasticsearch réactif**, Java 21, fat jar Maven.
+- **Stack** : Spring Boot 3.5.16 **WebFlux** + Spring Data **Elasticsearch réactif**, Java 21, fat jar Maven.
 - **ES dédié** : sidecar `search-elasticsearch` (8.15.3), volume `search-es-data`, réseau privé
   `yowyob-search-net`. Le service est aussi sur le réseau partagé `yowyob` (Traefik + accès aux
   autres conteneurs, **dont le kernel**).
@@ -60,8 +60,10 @@ C'est cohérent avec tout le reste de la plateforme : le **kernel est la source 
 ### Fichiers concernés
 | Fichier | Rôle |
 |---|---|
-| `config/KernelAuthWebFilter.java` | `WebFilter` : extrait `X-Client-Id`/`X-Api-Key`, cache, sinon appelle `/me` du kernel ; 401 sinon. `/actuator/**` laissé ouvert. |
-| `config/KernelAuthProperties.java` | `@ConfigurationProperties(prefix="yowyob.search.auth")` : `enabled`, `kernelBaseUrl`, `cacheTtlSeconds`. |
+| `ClientAuthWebFilter` | Filtre HTTP : extrait `X-Client-Id`/`X-Api-Key`, 401 si refusé. `/actuator/**` laissé ouvert. |
+| `ClientAuthenticationService` | Cache des couples validés. |
+| `KernelClientRegistry` | Appelle `/me` du kernel. |
+| `KernelAuthProperties` | `@ConfigurationProperties(prefix="yowyob.search.auth")` : `enabled`, `kernelBaseUrl`, `cacheTtlSeconds`. |
 | `resources/application.yml` | bloc `yowyob.search.auth.*` (variables `SEARCH_AUTH_ENABLED`, `KERNEL_BASE_URL`, `SEARCH_AUTH_CACHE_TTL`). |
 | ~~`config/SearchProperties.java`~~, ~~`config/ApiKeyWebFilter.java`~~ | **supprimés** (ancienne auth statique). |
 
@@ -89,19 +91,38 @@ entités métier vers yowyob-search. C'est **un intégrateur comme un autre**, q
 
 ---
 
-## 4. Composants internes
+## 4. Architecture hexagonale (ports et adaptateurs)
 
-| Couche | Classe | Rôle |
+Un seul programme, un seul module Maven. Les dépendances vont **toujours de l'extérieur vers
+l'intérieur** ; `HexagonalArchitectureTest` fait échouer le build sinon.
+
+```
+ adapter/in (web, security, scheduler, kafka)
+      │ appelle
+      ▼
+ application/port/in ◄── application/service ──► application/port/out
+                              │ utilise                 ▲ implémenté par
+                              ▼                         │
+                           domain            adapter/out (elasticsearch, embedding,
+                                                          llm, geo, places, kernel)
+```
+
+| Dossier | Contenu | Dépend de |
 |---|---|---|
-| Domaine | `domain/SearchDoc.java` | Document ES (`@Document index=yowyob-search-v2`). `id = tenantId:collection:externalId`. Champs : tenantId, collection, externalId, **title**, **content** (full-text **edge-ngram**, cf §8), **source** (objet brut, `enabled=false` = stocké non indexé), indexedAt. Settings analyzer dans `resources/elasticsearch/settings.json` (`@Setting`). |
-| Repo | `repository/SearchDocRepository.java` | `ReactiveElasticsearchRepository`. |
-| Mapping | `service/DocumentMapper.java` | Transforme l'objet JSON entrant en `SearchDoc` : extrait le `title` (name/title/label/code/sku/email…), aplatit récursivement tous les champs en `content`. |
-| Indexation | `service/IndexService.java` | `index` / `indexBulk` / `delete`. |
-| Recherche | `service/SearchService.java` | `CriteriaQuery` : filtre `tenantId` **obligatoire** + match `content`/`title`, filtre optionnel `collection`, pagination. |
-| API | `api/IndexController.java` | `PUT /api/index/{collection}/{id}`, `POST .../_bulk`, `DELETE .../{id}`. `X-Tenant-Id` requis. |
-| API | `api/SearchController.java` | `GET /api/search?q=&collection=&page=&size=`. `X-Tenant-Id` requis. |
-| API | `api/ApiExceptionHandler.java` | 400 sur IllegalArgument/ServerWebInputException/binding. |
-| Auth | `config/KernelAuthWebFilter.java` (+ Properties) | cf. §2. |
+| `domain/` | Modèle (`SearchDocument`, `SearchCriteria`…) et règles pures (`KeywordParser`, `DocumentFactory`…) | Java seul |
+| `application/port/in` | Ce que l'application sait faire (`SearchDocuments`, `IndexDocuments`…) | domaine, Reactor |
+| `application/port/out` | Ce dont elle a besoin (`DocumentSearch`, `EmbeddingGenerator`, `LanguageModel`…) | domaine, Reactor |
+| `application/service` | Cas d'usage | ports, domaine |
+| `infrastructure/adapter/in` | Contrôleurs HTTP, filtre d'auth, tâches planifiées, consumer Kafka | ports entrants |
+| `infrastructure/adapter/out` | Elasticsearch, embeddings, IA, géocodage, lieux, Kernel | ports sortants |
+| `infrastructure/config` | `ApplicationConfig` : assemble le tout | tout |
+
+**Étendre**
+- *Autre source d'embeddings* : nouvelle classe `EmbeddingGenerator`, choisie dans `EmbeddingConfig`
+  (aujourd'hui : modèle ONNX intégré par défaut, service Python en option).
+- *Autre fournisseur d'IA* : nouvelle classe `LlmProvider`, avec `@Order` pour sa priorité.
+- *Autre source de lieux* : nouvelle classe `PlaceSource`.
+- *Autre moteur ou autres index* : nouvelle implémentation de `DocumentSearch`.
 
 **Isolation tenant** : garantie dans `SearchService` (le filtre `tenantId` vient de l'en-tête
 `X-Tenant-Id` et est toujours appliqué). Ne jamais retirer ce filtre.
