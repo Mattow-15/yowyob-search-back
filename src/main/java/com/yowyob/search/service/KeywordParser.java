@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
@@ -92,14 +93,15 @@ public class KeywordParser {
             "dschang", "foumban", "nkongsamba", "edea", "kribi"));
 
     /** Résultat de l'analyse d'une requête. */
-    public record ParsedQuery(String query, String city, Double proximityRadiusKm, boolean proximity) {
+    public record ParsedQuery(String query, String accentedTerms, String city, Double proximityRadiusKm,
+            boolean proximity) {
     }
 
     public ParsedQuery parse(String input) {
         String cleanedQuery = buildQuery(input);
         String city = extractCity(input);
         Double radius = extractProximityRadius(input);
-        return new ParsedQuery(cleanedQuery, city, radius, radius != null);
+        return new ParsedQuery(cleanedQuery, accentedTerms(input), city, radius, radius != null);
     }
 
     /** Requête débarrassée des stopwords/villes, avec expansion des intentions courantes. */
@@ -122,6 +124,25 @@ public class KeywordParser {
         }
         String result = builder.toString().trim();
         return result.isEmpty() ? input.trim() : result;
+    }
+
+    /**
+     * Mots de la requête qui portent un accent, tels quels. {@link #buildQuery} retire les accents
+     * alors que l'index les conserve : sans eux, « comptabilité » ne trouve pas « Comptabilité ».
+     */
+    String accentedTerms(String input) {
+        if (input == null) {
+            return "";
+        }
+        String composed = Normalizer.normalize(input.toLowerCase(Locale.ROOT), Normalizer.Form.NFC);
+        StringJoiner terms = new StringJoiner(" ");
+        for (String token : NON_LETTER_DIGIT.split(composed)) {
+            String plain = normalize(token);
+            if (!plain.equals(token) && !STOPWORDS.contains(plain) && !CITIES.contains(plain)) {
+                terms.add(depluralize(token));
+            }
+        }
+        return terms.toString();
     }
 
     /**

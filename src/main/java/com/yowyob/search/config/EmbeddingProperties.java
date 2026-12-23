@@ -45,7 +45,7 @@ public record EmbeddingProperties(
             boost = 2.0f;
         }
         if (minSimilarity <= 0) {
-            minSimilarity = 0.3f;
+            minSimilarity = 0.35f;
         }
     }
 }

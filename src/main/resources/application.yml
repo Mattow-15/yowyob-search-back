@@ -55,7 +55,7 @@ yowyob:
       num-candidates: ${SEARCH_EMBEDDING_NUM_CANDIDATES:100}
       boost: ${SEARCH_EMBEDDING_BOOST:2.0}
       # Similarité cosinus minimale d'un résultat sémantique (en dessous : hors sujet).
-      min-similarity: ${SEARCH_EMBEDDING_MIN_SIMILARITY:0.3}
+      min-similarity: ${SEARCH_EMBEDDING_MIN_SIMILARITY:0.35}
     ai:
       # IA (réponses générées par LLM) désactivée par défaut : SEARCH_AI_ENABLED=true pour l'activer.
       enabled: ${SEARCH_AI_ENABLED:false}

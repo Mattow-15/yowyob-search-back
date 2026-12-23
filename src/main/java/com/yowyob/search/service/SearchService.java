@@ -86,7 +86,7 @@ public class SearchService {
                         .map(Optional::of)
                         .defaultIfEmpty(Optional.empty())
                         .flatMapMany(vectorOpt -> {
-                            NativeQuery query = buildQuery(request, text, centerOpt.orElse(null),
+                            NativeQuery query = buildQuery(request, text, parsed.accentedTerms(), centerOpt.orElse(null),
                                     vectorOpt.orElse(null), radiusKm, page, size);
                             return operations.search(query, SearchDoc.class)
                                     .map(SearchHit::getContent)
@@ -182,8 +182,8 @@ public class SearchService {
     // Construction de la requête Elasticsearch
     // -------------------------------------------------------------------------
 
-    private NativeQuery buildQuery(SearchQuery request, String text, GeoPoint center, float[] vector,
-            double radiusKm, int page, int size) {
+    private NativeQuery buildQuery(SearchQuery request, String text, String accentedTerms, GeoPoint center,
+            float[] vector, double radiusKm, int page, int size) {
         String tenantId = request.tenantId();
         String collection = request.collection();
         boolean hasText = text != null && !text.isBlank();
@@ -207,6 +207,10 @@ public class SearchService {
                         b.must(m -> m.bool(inner -> {
                             inner.should(s -> s.match(mm -> mm.field("title").query(text).boost(4.0f)));
                             inner.should(s -> s.match(mm -> mm.field("content").query(text).boost(1.5f)));
+                            if (!accentedTerms.isEmpty()) {
+                                inner.should(s -> s.match(mm -> mm.field("title").query(accentedTerms).boost(4.0f)));
+                                inner.should(s -> s.match(mm -> mm.field("content").query(accentedTerms).boost(1.5f)));
+                            }
                             inner.minimumShouldMatch("1");
                             return inner;
                         }));
