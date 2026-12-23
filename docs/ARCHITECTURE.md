@@ -118,7 +118,8 @@ l'intérieur** ; `HexagonalArchitectureTest` fait échouer le build sinon.
 | `infrastructure/config` | `ApplicationConfig` : assemble le tout | tout |
 
 **Étendre**
-- *Autre source d'embeddings* (ex. modèle intégré au programme) : nouvelle classe `EmbeddingGenerator`.
+- *Autre source d'embeddings* : nouvelle classe `EmbeddingGenerator`, choisie dans `EmbeddingConfig`
+  (aujourd'hui : modèle ONNX intégré par défaut, service Python en option).
 - *Autre fournisseur d'IA* : nouvelle classe `LlmProvider`, avec `@Order` pour sa priorité.
 - *Autre source de lieux* : nouvelle classe `PlaceSource`.
 - *Autre moteur ou autres index* : nouvelle implémentation de `DocumentSearch`.

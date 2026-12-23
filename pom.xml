@@ -19,6 +19,13 @@
 
     <properties>
         <java.version>21</java.version>
+        <onnxruntime.version>1.32.0</onnxruntime.version>
+        <djl-tokenizers.version>0.41.0</djl-tokenizers.version>
+        <!-- Modèle d'embeddings (Apache 2.0), version figée et vérifiée par son empreinte. Trop gros
+             pour GitHub (118 Mo) : téléchargé au build, puis gardé dans le cache Maven. -->
+        <embedding-model.url>https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42</embedding-model.url>
+        <embedding-model.sha256>98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f</embedding-model.sha256>
+        <embedding-tokenizer.sha256>2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8</embedding-tokenizer.sha256>
     </properties>
 
     <dependencies>
@@ -71,6 +78,18 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- Embeddings calculés dans le programme : exécution du modèle ONNX et découpage du texte -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.djl.huggingface</groupId>
+            <artifactId>tokenizers</artifactId>
+            <version>${djl-tokenizers.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -88,6 +107,38 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>com.googlecode.maven-download-plugin</groupId>
+                <artifactId>download-maven-plugin</artifactId>
+                <version>1.13.0</version>
+                <configuration>
+                    <outputDirectory>${project.build.outputDirectory}/embedding</outputDirectory>
+                    <retries>3</retries>
+                    <readTimeOut>60000</readTimeOut>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>modele-embeddings</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>wget</goal></goals>
+                        <configuration>
+                            <url>${embedding-model.url}/onnx/model_quint8_avx2.onnx</url>
+                            <outputFileName>model.onnx</outputFileName>
+                            <sha256>${embedding-model.sha256}</sha256>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>tokenizer-embeddings</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>wget</goal></goals>
+                        <configuration>
+                            <url>${embedding-model.url}/tokenizer.json</url>
+                            <outputFileName>tokenizer.json</outputFileName>
+                            <sha256>${embedding-tokenizer.sha256}</sha256>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

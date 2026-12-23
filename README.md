@@ -50,14 +50,18 @@ Réponse :
 
 ## Recherche sémantique (hybride)
 En plus du lexical « search-as-you-type » (edge-ngram), le service fait de la **recherche
-sémantique** : chaque document est vectorisé par le micro-service [`yowyob-embeddings`](yowyob-embeddings/)
-(modèle multilingue 384 dims) et chaque requête combine **lexical + kNN vectoriel**. Une recherche
+sémantique** : chaque document est vectorisé par un modèle multilingue (384 dims) **intégré au programme** et chaque requête combine **lexical + kNN vectoriel**. Une recherche
 `q=ordinateur portable` remonte aussi un `"laptop"` même sans mot-clé commun.
 
 - Transparent : **même endpoint** `GET /api/search`, aucune option à passer.
-- **Tolérant aux pannes** : si `yowyob-embeddings` est indisponible (ou `SEARCH_EMBEDDING_ENABLED=false`),
-  le service **dégrade automatiquement** vers le lexical seul.
-- Réglages via env : `SEARCH_EMBEDDING_ENABLED`, `EMBEDDING_SERVICE_URL`, `SEARCH_EMBEDDING_K`,
+- **Tolérant aux pannes** : si le modèle ne peut pas être utilisé, le service **dégrade
+  automatiquement** vers le lexical seul.
+- **Source des vecteurs** : modèle intégré par défaut (`SEARCH_EMBEDDING_LOCAL_ENABLED=false` pour le
+  couper) ; `SEARCH_EMBEDDING_ENABLED=true` + `EMBEDDING_SERVICE_URL` utilisent à la place le
+  micro-service [`yowyob-embeddings`](yowyob-embeddings/). Vider ou réindexer en cas de changement.
+- **Modèle** : `paraphrase-multilingual-MiniLM-L12-v2` (Apache 2.0), version ONNX 8 bits, téléchargé
+  par Maven au build (118 Mo) et vérifié par son empreinte SHA-256.
+- Réglages via env : `SEARCH_EMBEDDING_LOCAL_THREADS`, `SEARCH_EMBEDDING_LOCAL_CONCURRENCY`, `SEARCH_EMBEDDING_K`,
   `SEARCH_EMBEDDING_NUM_CANDIDATES`, `SEARCH_EMBEDDING_BOOST`.
 
 > ⚠️ L'index passe de `-v2` à `-v3` (ajout des champs vectoriel + géo). Au déploiement, un index

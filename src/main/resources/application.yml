@@ -45,12 +45,15 @@ yowyob:
       kernel-base-url: ${KERNEL_BASE_URL:http://kernel-core-kernel-layer-1:8080}
       cache-ttl-seconds: ${SEARCH_AUTH_CACHE_TTL:300}
     embedding:
-      # Recherche sémantique : chaque document est enrichi d'un vecteur (textVector) via le
-      # micro-service yowyob-embeddings, et les requêtes combinent lexical (edge-ngram) + kNN.
-      # Si désactivé ou si le service est injoignable, on dégrade vers le lexical seul.
-      enabled: ${SEARCH_EMBEDDING_ENABLED:true}
+      # Recherche par le sens : chaque document reçoit un vecteur, chaque requête aussi. Le modèle est
+      # intégré au programme (local). SEARCH_EMBEDDING_ENABLED=true utilise à la place le service
+      # externe yowyob-embeddings. Sans l'un ni l'autre, la recherche se fait par mots seulement.
+      enabled: ${SEARCH_EMBEDDING_ENABLED:false}
       url: ${EMBEDDING_SERVICE_URL:http://localhost:8000}
-      dimensions: ${SEARCH_EMBEDDING_DIMENSIONS:384}
+      local:
+        enabled: ${SEARCH_EMBEDDING_LOCAL_ENABLED:true}
+        threads: ${SEARCH_EMBEDDING_LOCAL_THREADS:1}
+        max-concurrent: ${SEARCH_EMBEDDING_LOCAL_CONCURRENCY:2}
       k: ${SEARCH_EMBEDDING_K:20}
       num-candidates: ${SEARCH_EMBEDDING_NUM_CANDIDATES:100}
       boost: ${SEARCH_EMBEDDING_BOOST:2.0}

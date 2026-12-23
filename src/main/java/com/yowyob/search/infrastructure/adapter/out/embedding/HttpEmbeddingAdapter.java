@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
@@ -19,8 +17,6 @@ import reactor.util.retry.Retry;
  * le service est injoignable, renvoie {@link Mono#empty()} — l'appelant retombe alors sur la
  * recherche lexicale. L'embeddings n'est donc jamais un point de panne dur.
  */
-@Component
-@EnableConfigurationProperties(EmbeddingProperties.class)
 public class HttpEmbeddingAdapter implements EmbeddingGenerator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(HttpEmbeddingAdapter.class);

@@ -12,6 +12,9 @@ import reactor.core.publisher.Mono;
 /** Prépare les documents (titre, texte, position, vecteur) puis les enregistre. */
 public class IndexingService implements IndexDocuments {
 
+    /** Un vecteur à la fois par lot : une grosse indexation ne doit pas faire attendre les recherches. */
+    private static final int VECTORS_AT_ONCE = 1;
+
     private final DocumentStore documentStore;
     private final EmbeddingGenerator embeddingGenerator;
 
@@ -37,7 +40,7 @@ public class IndexingService implements IndexDocuments {
                     }
                     return DocumentFactory.toDocument(tenantId, collection, id.toString(), source);
                 })
-                .flatMapSequential(this::withVector)
+                .flatMapSequential(this::withVector, VECTORS_AT_ONCE)
                 .collectList()
                 .flatMapMany(documents -> documents.isEmpty() ? Flux.empty() : documentStore.saveAll(documents));
     }
