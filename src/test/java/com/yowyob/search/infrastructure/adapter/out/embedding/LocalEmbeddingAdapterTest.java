@@ -37,12 +37,6 @@ class LocalEmbeddingAdapterTest {
     }
 
     @Test
-    void sendsNoTelemetryAndStaysOffline() {
-        assertThat(System.getProperty("OPT_OUT_TRACKING")).isEqualTo("true");
-        assertThat(ai.djl.util.Utils.isOfflineMode()).isTrue();
-    }
-
-    @Test
     void ignoresBlankText() {
         StepVerifier.create(adapter.embed("  ")).verifyComplete();
     }

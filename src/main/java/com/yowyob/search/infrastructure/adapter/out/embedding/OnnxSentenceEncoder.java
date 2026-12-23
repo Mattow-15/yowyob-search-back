@@ -1,7 +1,5 @@
 package com.yowyob.search.infrastructure.adapter.out.embedding;
 
-import ai.djl.huggingface.tokenizers.Encoding;
-import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
@@ -12,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,21 +24,14 @@ class OnnxSentenceEncoder implements AutoCloseable {
     static final int DIMENSIONS = 384;
     private static final int MAX_TOKENS = 128;
 
-    static {
-        // DJL envoie sinon des statistiques à son éditeur et interroge le réseau au premier usage.
-        System.setProperty("OPT_OUT_TRACKING", "true");
-        System.setProperty("ai.djl.offline", "true");
-    }
-
     private final OrtEnvironment environment = OrtEnvironment.getEnvironment();
-    private final HuggingFaceTokenizer tokenizer;
+    private final UnigramTokenizer tokenizer;
     private final OrtSession session;
 
     /** Charge le modèle depuis le classpath. */
     OnnxSentenceEncoder(int threads) throws IOException, OrtException {
         try (InputStream vocabulary = open("/embedding/tokenizer.json")) {
-            tokenizer = HuggingFaceTokenizer.newInstance(vocabulary, Map.of(
-                    "truncation", "true", "maxLength", String.valueOf(MAX_TOKENS), "padding", "false"));
+            tokenizer = UnigramTokenizer.load(vocabulary);
         }
         // Lu depuis un fichier : le charger par la mémoire Java doublerait sa taille au démarrage.
         Path model = Files.createTempFile("embedding-", ".onnx");
@@ -58,39 +50,33 @@ class OnnxSentenceEncoder implements AutoCloseable {
     }
 
     float[] encode(String text) throws OrtException {
-        Encoding encoding = tokenizer.encode(text);
-        long[] mask = encoding.getAttentionMask();
+        long[] tokens = tokenizer.encode(text, MAX_TOKENS);
+        long[] mask = new long[tokens.length];
+        Arrays.fill(mask, 1);
         Map<String, OnnxTensor> inputs = new HashMap<>();
         try {
             for (String name : session.getInputNames()) {
                 inputs.put(name, OnnxTensor.createTensor(environment, new long[][] {switch (name) {
-                    case "input_ids" -> encoding.getIds();
+                    case "input_ids" -> tokens;
                     case "attention_mask" -> mask;
                     case "token_type_ids" -> new long[mask.length];
                     default -> throw new IllegalStateException("Entrée inconnue du modèle : " + name);
                 }}));
             }
             try (OrtSession.Result result = session.run(inputs)) {
-                return average(((float[][][]) result.get(0).getValue())[0], mask);
+                return average(((float[][][]) result.get(0).getValue())[0]);
             }
         } finally {
             inputs.values().forEach(OnnxTensor::close);
         }
     }
 
-    private static float[] average(float[][] tokens, long[] mask) {
+    private static float[] average(float[][] tokens) {
         float[] mean = new float[DIMENSIONS];
-        int count = 0;
-        for (int t = 0; t < tokens.length; t++) {
-            if (mask[t] == 1) {
-                count++;
-                for (int d = 0; d < DIMENSIONS; d++) {
-                    mean[d] += tokens[t][d];
-                }
+        for (float[] token : tokens) {
+            for (int d = 0; d < DIMENSIONS; d++) {
+                mean[d] += token[d] / tokens.length;
             }
-        }
-        for (int d = 0; d < DIMENSIONS; d++) {
-            mean[d] /= Math.max(count, 1);
         }
         return mean;
     }
@@ -105,7 +91,6 @@ class OnnxSentenceEncoder implements AutoCloseable {
 
     @Override
     public void close() {
-        tokenizer.close();
         try {
             session.close();
         } catch (OrtException exception) {
