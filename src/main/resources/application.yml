@@ -54,6 +54,8 @@ yowyob:
       k: ${SEARCH_EMBEDDING_K:20}
       num-candidates: ${SEARCH_EMBEDDING_NUM_CANDIDATES:100}
       boost: ${SEARCH_EMBEDDING_BOOST:2.0}
+      # Similarité cosinus minimale d'un résultat sémantique (en dessous : hors sujet).
+      min-similarity: ${SEARCH_EMBEDDING_MIN_SIMILARITY:0.3}
     ai:
       # IA (réponses générées par LLM) désactivée par défaut : SEARCH_AI_ENABLED=true pour l'activer.
       enabled: ${SEARCH_AI_ENABLED:false}
@@ -104,6 +106,8 @@ kafka:
 crawler:
   enabled: ${CRAWLER_ENABLED:false}
   overpass-url: ${OVERPASS_URL:https://overpass-api.de/api/interpreter}
+  # Serveurs de repli (séparés par des virgules), essayés si le principal échoue.
+  overpass-fallback-urls: ${OVERPASS_FALLBACK_URLS:https://maps.mail.ru/osm/tools/overpass/api/interpreter}
   user-agent: ${CRAWLER_USER_AGENT:yowyob-crawler/1.0}
   schedule-cron: ${CRAWLER_SCHEDULE_CRON:-}
   tenant-id: ${CRAWLER_TENANT_ID:}

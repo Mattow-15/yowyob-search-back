@@ -1,6 +1,8 @@
 package com.yowyob.search.crawler;
 
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +19,8 @@ import reactor.core.publisher.Mono;
 @ConditionalOnProperty(prefix = "crawler", name = "enabled", havingValue = "true")
 public class CrawlerController {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(CrawlerController.class);
+
     private final CrawlerService crawlerService;
 
     public CrawlerController(CrawlerService crawlerService) {
@@ -26,7 +30,9 @@ public class CrawlerController {
     @PostMapping("/run")
     public Mono<ResponseEntity<Map<String, Object>>> run() {
         // Lance le crawl en arrière-plan et répond immédiatement (peut durer plusieurs minutes)
-        crawlerService.crawl().subscribe();
+        crawlerService.crawl().subscribe(
+                count -> { },
+                error -> LOGGER.error("Crawl manuel en échec: {}", error.toString()));
         return Mono.just(ResponseEntity.accepted()
                 .body(Map.of("status", "started", "message", "Crawl lancé en arrière-plan")));
     }

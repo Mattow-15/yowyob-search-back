@@ -16,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param k              nombre de voisins kNN à retourner.
  * @param numCandidates  nombre de candidats explorés par shard (qualité/coût du kNN).
  * @param boost          poids du score sémantique relatif au lexical.
+ * @param minSimilarity  similarité cosinus minimale : en dessous, un voisin kNN est hors sujet.
  */
 @ConfigurationProperties(prefix = "yowyob.search.embedding")
 public record EmbeddingProperties(
@@ -24,7 +25,8 @@ public record EmbeddingProperties(
         int dimensions,
         int k,
         int numCandidates,
-        float boost) {
+        float boost,
+        float minSimilarity) {
 
     public EmbeddingProperties {
         if (url == null || url.isBlank()) {
@@ -41,6 +43,9 @@ public record EmbeddingProperties(
         }
         if (boost <= 0) {
             boost = 2.0f;
+        }
+        if (minSimilarity <= 0) {
+            minSimilarity = 0.3f;
         }
     }
 }

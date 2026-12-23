@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param enabled     active le crawler (controller manuel + scheduler).
  * @param overpassUrl URL de l'API Overpass.
+ * @param overpassFallbackUrls serveurs Overpass essayés dans l'ordre si le principal échoue.
  * @param userAgent   User-Agent envoyé à Overpass (requis par leur politique).
  * @param scheduleCron cron du crawl automatique (vide = pas de crawl planifié).
  * @param tenantId    tenant sous lequel les documents crawlés sont indexés.
@@ -22,6 +23,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record CrawlerProperties(
         boolean enabled,
         String overpassUrl,
+        List<String> overpassFallbackUrls,
         String userAgent,
         String scheduleCron,
         String tenantId,
@@ -34,6 +36,8 @@ public record CrawlerProperties(
         if (overpassUrl == null || overpassUrl.isBlank()) {
             overpassUrl = "https://overpass-api.de/api/interpreter";
         }
+        overpassFallbackUrls = overpassFallbackUrls == null ? List.of()
+                : overpassFallbackUrls.stream().filter(url -> url != null && !url.isBlank()).toList();
         if (userAgent == null || userAgent.isBlank()) {
             userAgent = "yowyob-crawler/1.0";
         }

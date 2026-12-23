@@ -101,6 +101,19 @@ public class SearchController {
                 .map(hits -> ResponseEntity.ok(new SearchResponse(hits.size(), hits)));
     }
 
+    /** Liste paginée des documents, sans mot-clé : alimente le sitemap du front. */
+    @GetMapping("/api/search/documents")
+    public Mono<ResponseEntity<DocumentsResponse>> documents(
+            @RequestHeader("X-Tenant-Id") String tenantId,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "100") int size) {
+        return searchService.listDocuments(tenantId, page, size)
+                .map(result -> ResponseEntity.ok(new DocumentsResponse(result.total(),
+                        result.documents().stream()
+                                .map(doc -> new DocumentSummary(doc.collection(), doc.externalId(), doc.title()))
+                                .toList())));
+    }
+
     /** Autocomplétion : retourne les titres qui préfixent la saisie (edge-ngram). */
     @GetMapping("/api/search/autocomplete")
     public Mono<ResponseEntity<List<String>>> autocomplete(
@@ -159,6 +172,12 @@ public class SearchController {
 
     public record SearchHit(String collection, String id, String title, Double latitude, Double longitude,
             Map<String, Object> source) {
+    }
+
+    public record DocumentSummary(String collection, String id, String title) {
+    }
+
+    public record DocumentsResponse(long total, List<DocumentSummary> results) {
     }
 
     public record SearchResponse(int count, List<SearchHit> results) {

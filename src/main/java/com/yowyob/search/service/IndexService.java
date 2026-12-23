@@ -38,7 +38,8 @@ public class IndexService {
                 })
                 .flatMapSequential(this::withVector)
                 .collectList()
-                .flatMapMany(repository::saveAll);
+                // saveAll d'une liste vide ne se termine jamais : un lot vide bloquerait l'appelant.
+                .flatMapMany(docs -> docs.isEmpty() ? Flux.empty() : repository.saveAll(docs));
     }
 
     /** Suppression d'un document. */

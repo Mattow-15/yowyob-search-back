@@ -36,6 +36,9 @@ import reactor.core.publisher.Mono;
 public class SearchService {
 
     private static final int MAX_SIZE = 100;
+    private static final int MAX_LIST_SIZE = 500;
+    /** Limite Elasticsearch par défaut de from + size. */
+    private static final int MAX_RESULT_WINDOW = 10_000;
     private static final Set<String> PUBLIC_COLLECTIONS = Set.of(
             "organization", "agency", "product", "products", "places", "listing", "listings", "services");
 
@@ -89,6 +92,33 @@ public class SearchService {
                                     .map(SearchHit::getContent)
                                     .switchIfEmpty(kernelOrgFallback(request, centerOpt.orElse(null), size));
                         }));
+    }
+
+    /** Liste paginée des documents publics du tenant, sans mot-clé (sitemap). */
+    public Mono<DocumentPage> listDocuments(String tenantId, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.clamp(size, 1, MAX_LIST_SIZE);
+        if ((safePage + 1L) * safeSize > MAX_RESULT_WINDOW) {
+            return Mono.just(new DocumentPage(0, List.of()));
+        }
+        NativeQuery query = NativeQuery.builder()
+                .withQuery(q -> q.bool(b -> b
+                        .filter(f -> f.term(t -> t.field("tenantId").value(tenantId)))
+                        .filter(publicCollectionFilter())
+                        .filter(f -> f.exists(e -> e.field("title")))))
+                .withSort(s -> s.field(f -> f.field("externalId").order(SortOrder.Asc)))
+                .withPageable(PageRequest.of(safePage, safeSize))
+                .withTrackTotalHits(true)
+                .build();
+        return operations.searchForHits(query, SearchDoc.class)
+                .flatMap(hits -> hits.getSearchHits()
+                        .map(SearchHit::getContent)
+                        .collectList()
+                        .map(docs -> new DocumentPage(hits.getTotalHits(), docs)));
+    }
+
+    /** Page de documents et nombre total de documents correspondants. */
+    public record DocumentPage(long total, List<SearchDoc> documents) {
     }
 
     /**
@@ -197,6 +227,7 @@ public class SearchService {
                     .k(embeddingProperties.k())
                     .numCandidates(embeddingProperties.numCandidates())
                     .boost(embeddingProperties.boost())
+                    .similarity(embeddingProperties.minSimilarity())
                     .filter(knnFilters(tenantId, collection, center, radiusKm))));
         }
         if (center != null) {
