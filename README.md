@@ -80,7 +80,7 @@ Réglages via env : `SEARCH_GEO_ENABLED`, `NOMINATIM_URL`, `IPAPI_URL`, `GEO_DEF
 
 ## Crawler OpenStreetMap (optionnel)
 Le service peut **se peupler tout seul** de points d'intérêt (commerces, services) depuis
-OpenStreetMap via l'API Overpass. **Désactivé par défaut** ; module isolé dans le package `crawler/`
+OpenStreetMap via l'API Overpass. **Désactivé par défaut** ; sources isolées dans `infrastructure/adapter/out/places`
 qui indexe **directement** (pas de saut HTTP) sous un tenant/collection configurés.
 
 - Déclenchement manuel : `POST /api/crawler/run` (auth kernel requise).
