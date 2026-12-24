@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -43,13 +44,15 @@ class SearchServiceTest {
     void setUp() {
         when(embeddings.embed(anyString())).thenReturn(Mono.empty());
         when(documentSearch.search(any())).thenReturn(Flux.just(document));
-        when(documentSearch.browse(anyString(), anyString(), any(), anyInt())).thenReturn(Flux.empty());
+        when(documentSearch.browse(any(), anyString(), any(), anyInt())).thenReturn(Flux.empty());
     }
 
     @Test
     void searchesByWordsOnlyWhenEmbeddingsAreUnavailable() {
         SearchCriteria criteria = criteriaFor("comptabilité à Yaoundé");
-        assertThat(criteria.tenantId()).isEqualTo("t");
+        // Recherche publique : collections publiques de toutes les entreprises, pas seulement « t ».
+        assertThat(criteria.tenantId()).isNull();
+        assertThat(criteria.collections()).doesNotContain("user_account", "organization_private", "product_private");
         assertThat(criteria.text()).isEqualTo("comptabilite");
         assertThat(criteria.accentedTerms()).isEqualTo("comptabilité");
         assertThat(criteria.vector()).isNull();
@@ -70,9 +73,17 @@ class SearchServiceTest {
     }
 
     @Test
+    void neverSearchesPrivateVariantsOfPublicCollections() {
+        StepVerifier.create(service.search(SearchQuery.of("t", "riz", "product_private", 0, 20))).verifyComplete();
+        StepVerifier.create(service.search(SearchQuery.of("t", "sarl", "organization_private", 0, 20)))
+                .verifyComplete();
+        verifyNoInteractions(documentSearch);
+    }
+
+    @Test
     void proposesOrganizationsWhenNothingMatches() {
         when(documentSearch.search(any())).thenReturn(Flux.empty());
-        when(documentSearch.browse(eq("t"), eq("organization"), any(), eq(20))).thenReturn(Flux.just(document));
+        when(documentSearch.browse(isNull(), eq("organization"), any(), eq(20))).thenReturn(Flux.just(document));
         StepVerifier.create(service.search(SearchQuery.of("t", "zzz", null, 0, 20)))
                 .expectNext(document).verifyComplete();
     }
