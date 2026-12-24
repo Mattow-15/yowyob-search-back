@@ -35,7 +35,16 @@ public class SearchService implements SearchDocuments {
     private static final int MAX_LIST_DEPTH = 10_000;
     /** Collections consultables par identifiant, dans l'ordre de priorité. */
     private static final List<String> DETAIL_COLLECTIONS =
-            List.of("places", PublicCollections.ORGANIZATION, "products", "services");
+            List.of("places", PublicCollections.ORGANIZATION, "agency", "products", "product", "services");
+
+    /**
+     * La recherche publique ne porte que sur les collections publiques ({@link PublicCollections}) :
+     * organisations, agences, produits, lieux, services. Elles sont faites pour être vues, et chacune
+     * vit dans l'espace de son entreprise ; on les cherche donc dans toutes les entreprises
+     * ({@code null} = sans filtre d'espace). Le noyau n'y envoie que ce qui est public (produit à la
+     * vente, organisation validée, agence active) ; le reste part dans des collections privées.
+     */
+    private static final String ALL_TENANTS = null;
 
     private final DocumentSearch documentSearch;
     private final EmbeddingGenerator embeddingGenerator;
@@ -67,12 +76,12 @@ public class SearchService implements SearchDocuments {
         return Mono.zip(optional(resolveCenter(request, parsed)), optional(embeddingGenerator.embed(parsed.query())))
                 .flatMapMany(resolved -> {
                     GeoPoint center = resolved.getT1().orElse(null);
-                    SearchCriteria criteria = new SearchCriteria(request.tenantId(), collections, parsed.query(),
+                    SearchCriteria criteria = new SearchCriteria(ALL_TENANTS, collections, parsed.query(),
                             parsed.accentedTerms(), PublicCollections.ORGANIZATION, center, radiusKm,
                             resolved.getT2().orElse(null), page, size);
                     // Rien trouvé : on propose les organisations du Kernel, les plus proches d'abord.
                     return documentSearch.search(criteria)
-                            .switchIfEmpty(documentSearch.browse(request.tenantId(), PublicCollections.ORGANIZATION,
+                            .switchIfEmpty(documentSearch.browse(ALL_TENANTS, PublicCollections.ORGANIZATION,
                                     center, size));
                 });
     }
@@ -90,7 +99,7 @@ public class SearchService implements SearchDocuments {
 
     @Override
     public Mono<SearchDocument> findByExternalId(String tenantId, String externalId) {
-        return documentSearch.findFirst(tenantId, DETAIL_COLLECTIONS, externalId);
+        return documentSearch.findFirst(ALL_TENANTS, DETAIL_COLLECTIONS, externalId);
     }
 
     @Override
@@ -100,7 +109,7 @@ public class SearchService implements SearchDocuments {
         if ((safePage + 1L) * safeSize > MAX_LIST_DEPTH) {
             return Mono.just(new DocumentPage(0, List.of()));
         }
-        return documentSearch.list(tenantId, PublicCollections.ALL, safePage, safeSize);
+        return documentSearch.list(ALL_TENANTS, PublicCollections.ALL, safePage, safeSize);
     }
 
     private Mono<GeoPoint> resolveCenter(SearchQuery request, KeywordParser.ParsedQuery parsed) {

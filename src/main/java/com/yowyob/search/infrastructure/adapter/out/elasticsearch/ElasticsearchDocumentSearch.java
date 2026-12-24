@@ -25,7 +25,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Traduit les critères métier en requêtes Elasticsearch : mots (edge-ngram), sens (kNN) et proximité.
- * Le filtre {@code tenantId} est toujours appliqué : c'est lui qui garantit l'isolation des données.
+ * Le filtre {@code tenantId} s'applique dès qu'une entreprise est donnée. La recherche publique n'en
+ * donne pas ({@code null}) : elle ne lit que les collections publiques, de toutes les entreprises.
  */
 @Component
 @EnableConfigurationProperties(KnnProperties.class)
@@ -50,11 +51,13 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
     public Flux<SearchDocument> search(SearchCriteria criteria) {
         NativeQueryBuilder builder = NativeQuery.builder()
                 .withQuery(q -> q.bool(b -> {
-                    b.filter(tenant(criteria.tenantId()));
+                    if (criteria.tenantId() != null) {
+                        b.filter(tenant(criteria.tenantId()));
+                    }
                     b.filter(collections(criteria.collections()));
                     b.filter(hasTitle());
                     if (criteria.center() != null) {
-                        b.filter(within(criteria.center(), criteria.radiusKm()));
+                        b.filter(withinOrUnplaced(criteria.center(), criteria.radiusKm()));
                     }
                     b.must(words(criteria));
                     b.should(s -> s.term(t -> t.field("collection").value(criteria.favoredCollection())
@@ -72,7 +75,7 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
     public Flux<SearchDocument> browse(String tenantId, String collection, GeoPoint center, int size) {
         NativeQueryBuilder builder = NativeQuery.builder()
                 .withQuery(q -> q.bool(b -> b
-                        .filter(tenant(tenantId))
+                        .filter(tenantOrAll(tenantId))
                         .filter(collections(Set.of(collection)))
                         .filter(hasTitle())
                         .must(m -> m.matchAll(all -> all))))
@@ -84,7 +87,7 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
     public Mono<DocumentPage> list(String tenantId, Set<String> collections, int page, int size) {
         NativeQuery query = NativeQuery.builder()
                 .withQuery(q -> q.bool(b -> b
-                        .filter(tenant(tenantId))
+                        .filter(tenantOrAll(tenantId))
                         .filter(collections(collections))
                         .filter(hasTitle())))
                 .withSort(s -> s.field(f -> f.field("externalId").order(SortOrder.Asc)))
@@ -100,6 +103,22 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
 
     @Override
     public Mono<SearchDocument> findFirst(String tenantId, List<String> collections, String externalId) {
+        if (tenantId == null) {
+            // Toutes les entreprises : l'identifiant du document contient l'espace, on cherche donc
+            // par identifiant externe, dans l'ordre de priorité des collections.
+            NativeQuery query = NativeQuery.builder()
+                    .withQuery(q -> q.bool(b -> b
+                            .filter(f -> f.term(t -> t.field("externalId").value(externalId)))
+                            .filter(collections(Set.copyOf(collections)))))
+                    .withPageable(PageRequest.of(0, collections.size()))
+                    .build();
+            return operations.search(query, SearchDoc.class)
+                    .map(SearchHit::getContent)
+                    .collectList()
+                    .flatMap(found -> Mono.justOrEmpty(found.stream()
+                            .min(java.util.Comparator.comparingInt(doc -> collections.indexOf(doc.collection())))
+                            .map(SearchDoc::toDocument)));
+        }
         return repository.findAllById(collections.stream()
                         .map(collection -> SearchDoc.documentId(tenantId, collection, externalId)).toList())
                 .next()
@@ -129,10 +148,12 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
 
     private KnnSearch nearestMeanings(SearchCriteria criteria) {
         List<Query> filters = new ArrayList<>();
-        filters.add(tenant(criteria.tenantId()));
+        if (criteria.tenantId() != null) {
+            filters.add(tenant(criteria.tenantId()));
+        }
         filters.add(collections(criteria.collections()));
         if (criteria.center() != null) {
-            filters.add(within(criteria.center(), criteria.radiusKm()));
+            filters.add(withinOrUnplaced(criteria.center(), criteria.radiusKm()));
         }
         return KnnSearch.of(knn -> knn
                 .field("textVector")
@@ -172,6 +193,23 @@ public class ElasticsearchDocumentSearch implements DocumentSearch {
     /** Écarte les documents sans titre, inaffichables. */
     private static Query hasTitle() {
         return Query.of(q -> q.exists(e -> e.field("title")));
+    }
+
+    /** Filtre d'espace, ou aucun ({@code null} = toutes les entreprises). */
+    private static Query tenantOrAll(String tenantId) {
+        return tenantId == null ? Query.of(q -> q.matchAll(all -> all)) : tenant(tenantId);
+    }
+
+    /**
+     * Dans le rayon, ou sans position du tout. Beaucoup de fiches (organisations, produits du noyau)
+     * n'ont pas de coordonnées : les écarter vidait la recherche dès que l'utilisateur était localisé.
+     * Le tri par distance les place après les fiches situées.
+     */
+    private static Query withinOrUnplaced(GeoPoint center, double radiusKm) {
+        return Query.of(q -> q.bool(b -> b
+                .should(within(center, radiusKm))
+                .should(s -> s.bool(n -> n.mustNot(m -> m.exists(x -> x.field("location")))))
+                .minimumShouldMatch("1")));
     }
 
     private static Query within(GeoPoint center, double radiusKm) {
